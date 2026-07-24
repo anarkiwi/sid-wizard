@@ -9,7 +9,7 @@ same contract from the firmware's point of view.
   correctly.
 - This side (`run_protocol_test.py`): assembles SID-Wizard's **real** 6502
   routines from `native/sources/MIDI-C64.asm` and runs them on a 6502 simulator
-  (py65), checking they emit exactly those bytes and read RX the way the
+  (jennings), checking they emit exactly those bytes and read RX the way the
   firmware expects.
 
 Together the two suites pin both ends of the wire.

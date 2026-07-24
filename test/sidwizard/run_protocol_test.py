@@ -2,7 +2,7 @@
 """SID-Wizard <-> Vessel user-port protocol tests.
 
 Executes SID-Wizard's *real* 6502 Vessel routines (assembled from
-native/sources/MIDI-C64.asm via harness.asm) on the py65 6502 simulator and
+native/sources/MIDI-C64.asm via harness.asm) on the jennings 6502 simulator and
 asserts the exact byte protocol it drives on the C64 user port.
 
 This is the SID-Wizard-side mirror of the firmware-side SidWizard* tests in the
@@ -12,15 +12,15 @@ the bytes it emits / the way it reads RX are checked. Together they pin both
 ends of the contract documented in PROTOCOL.md.
 
 Usage: python3 run_protocol_test.py        (assembles harness.asm if needed)
-Requires: py65 (pip install py65), 64tass on PATH.
+Requires: jennings (pip install jennings), 64tass on PATH.
 """
 
 import os
 import subprocess
 import unittest
 
-from py65.devices.mpu6502 import MPU
-from py65.memory import ObservableMemory
+from jennings.devices.mpu6502 import MPU
+from jennings.memory import ObservableMemory
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS_ASM = os.path.join(HERE, "harness.asm")
