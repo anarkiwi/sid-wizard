@@ -2,7 +2,7 @@
 ; Test harness: assembles SID-Wizard's real Vessel MIDI routines from
 ; ../../native/sources/MIDI-C64.asm in isolation and exposes them through a
 ; fixed jump table, so run_protocol_test.py can execute them on a 6502
-; simulator (py65) and assert the exact Vessel user-port byte protocol.
+; simulator (jennings) and assert the exact Vessel user-port byte protocol.
 ;
 ; This is the SID-Wizard-side mirror of Vessel's firmware-side SidWizard* tests
 ; (vessel: test/host/vessel_test.cpp, test/sidwizard/PROTOCOL.md).

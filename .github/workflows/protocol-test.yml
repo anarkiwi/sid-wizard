@@ -6,10 +6,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - name: Install 64tass and py65
+    - name: Install 64tass and jennings
       run: |
         sudo apt-get update
         sudo apt-get -y install 64tass python3-pip
-        pip3 install py65
+        pip3 install jennings
     - name: Run Vessel user-port protocol tests
       run: python3 test/sidwizard/run_protocol_test.py
