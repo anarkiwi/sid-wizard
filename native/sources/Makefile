@@ -15,7 +15,14 @@ ifeq ($(EMULATOR),1)
 endif
 PACKER=tools/compress64kSFX
 RAWPACKER=tools/compress64k
-CBMDISK=c1541
+# c1541 runs from a container. ../application and ../examples are written to,
+# so the parent directory is the mount point. HOME must be writable by the
+# calling uid or VICE logs errors creating its config, cache and state
+# directories. Set CBMDISK to use a host VICE install instead.
+VICE_IMAGE ?= anarkiwi/asid-vice:3.10.0.0
+CBMDISK ?= docker run --rm -u $(shell id -u):$(shell id -g) \
+    -v $(abspath $(CURDIR)/..):/work -w /work/sources -e HOME=/tmp \
+    --entrypoint c1541 $(VICE_IMAGE)
 X64=x64
 XFLAGS= -autostartprgmode 1 +cart
  #-autostartprgmode 1 -autostart-warp
