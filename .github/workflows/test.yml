@@ -13,3 +13,15 @@ jobs:
       run: |
         test -f native/application/SID-Wizard-1.9.prg
         test -f native/application/SID-Wizard-1.97-disk1.d64
+  protocol-test:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/protocol-test.yml
+  ci:
+    if: always()
+    needs: [build, protocol-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+    - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      run: exit 1
