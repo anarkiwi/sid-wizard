@@ -1,5 +1,8 @@
 name: protocol-test
-on: [push, pull_request]
+on:
+  push:
+    branches: [master]
+  workflow_call:
 jobs:
   protocol-test:
     # ubuntu-24.04 ships 64tass 1.59 (matches the version 1.97 was built with).

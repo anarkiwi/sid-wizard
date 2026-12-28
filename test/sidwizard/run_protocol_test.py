@@ -38,21 +38,36 @@ CMD = 0xFD
 RESET, EN_CHANNELS, EN_STATUS, EN_COMMANDS = 0x00, 0x05, 0x06, 0x07
 
 RETURN_SENTINEL = 0xFFFF  # RTS from an entry returns here; we stop stepping.
-MIDIBUFFER_SIZE = 32      # MIDIbuffer_size in MIDI-C64.asm
+MIDIBUFFER_SIZE = 32  # MIDIbuffer_size in MIDI-C64.asm
 
 
 def assemble():
     """(Re)assemble the harness when the prg/labels are missing or stale."""
-    srcs = [HARNESS_ASM, os.path.join(HERE, "..", "..", "native", "sources",
-                                      "MIDI-C64.asm")]
-    fresh = os.path.exists(HARNESS_PRG) and os.path.exists(HARNESS_LABELS) and \
-        all(os.path.getmtime(HARNESS_PRG) >= os.path.getmtime(s) for s in srcs)
+    srcs = [
+        HARNESS_ASM,
+        os.path.join(HERE, "..", "..", "native", "sources", "MIDI-C64.asm"),
+    ]
+    fresh = (
+        os.path.exists(HARNESS_PRG)
+        and os.path.exists(HARNESS_LABELS)
+        and all(os.path.getmtime(HARNESS_PRG) >= os.path.getmtime(s) for s in srcs)
+    )
     if fresh:
         return
     subprocess.run(
-        ["64tass", "-o", HARNESS_PRG, "--vice-labels",
-         "-l", HARNESS_LABELS, HARNESS_ASM],
-        cwd=HERE, check=True, stdout=subprocess.DEVNULL)
+        [
+            "64tass",
+            "-o",
+            HARNESS_PRG,
+            "--vice-labels",
+            "-l",
+            HARNESS_LABELS,
+            HARNESS_ASM,
+        ],
+        cwd=HERE,
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
 
 
 def load_labels():
@@ -72,20 +87,20 @@ class Vessel:
     ENTRY = {"open": 0xC000, "getdata": 0xC003, "put": 0xC006}
 
     def __init__(self):
-        self.mem = ObservableMemory()
+        self.mem = ObservableMemory(bytearray(0x10000))
         with open(HARNESS_PRG, "rb") as fh:
             blob = fh.read()
-        load = blob[0] | (blob[1] << 8)        # 2-byte PRG load address
+        load = blob[0] | (blob[1] << 8)  # 2-byte PRG load address
         for i, b in enumerate(blob[2:]):
             self.mem[load + i] = b
         self.labels = load_labels()
 
         # User-port latches (reads return last written value, like real CIA).
         self.regs = {DD00: 0x03, DD01: 0x00, DD03: 0x00}
-        self.port_writes = []   # bytes written to $dd01 (TX / command stream)
-        self.ddrb_log = []      # sequence of DDRB ($dd03) values written
-        self.pa2_log = []       # sequence of user-port PA2 (bit2) states
-        self.rx = []            # bytes the simulated Vessel offers on RX reads
+        self.port_writes = []  # bytes written to $dd01 (TX / command stream)
+        self.ddrb_log = []  # sequence of DDRB ($dd03) values written
+        self.pa2_log = []  # sequence of user-port PA2 (bit2) states
+        self.rx = []  # bytes the simulated Vessel offers on RX reads
 
         self.mem.subscribe_to_write([DD00], self._w_dd00)
         self.mem.subscribe_to_write([DD03], self._w_dd03)
@@ -143,11 +158,11 @@ class Vessel:
 
 def expected_open_stream():
     """The exact $dd01 byte stream SID-Wizard's OpenLgc emits for Vessel."""
-    s = [CMD, RESET]                         # FD 00          reset
-    s += [CMD, EN_CHANNELS, 0xFF, 0xFF]      # FD 05 FF FF    all 16 channels
-    for ch in range(0x70, 0x80):             # FD 07 70..7F   all cmds/channel
+    s = [CMD, RESET]  # FD 00          reset
+    s += [CMD, EN_CHANNELS, 0xFF, 0xFF]  # FD 05 FF FF    all 16 channels
+    for ch in range(0x70, 0x80):  # FD 07 70..7F   all cmds/channel
         s += [CMD, EN_COMMANDS, ch]
-    s += [CMD, EN_STATUS, 0xFF, 0xFF]        # FD 06 FF FF    all realtime status
+    s += [CMD, EN_STATUS, 0xFF, 0xFF]  # FD 06 FF FF    all realtime status
     return s
 
 
@@ -163,10 +178,11 @@ class ProtocolTest(unittest.TestCase):
 
     def test_open_enables_all_sixteen_command_channels(self):
         self.v.call("open")
-        cmds = [self.v.port_writes[i + 2]
-                for i in range(len(self.v.port_writes) - 2)
-                if self.v.port_writes[i] == CMD
-                and self.v.port_writes[i + 1] == EN_COMMANDS]
+        cmds = [
+            self.v.port_writes[i + 2]
+            for i in range(len(self.v.port_writes) - 2)
+            if self.v.port_writes[i] == CMD and self.v.port_writes[i + 1] == EN_COMMANDS
+        ]
         self.assertEqual(cmds, list(range(0x70, 0x80)))
 
     def test_open_leaves_port_in_output_mode(self):
@@ -178,15 +194,15 @@ class ProtocolTest(unittest.TestCase):
     # buffer (mirror of the firmware forwarding bytes to the C64).
     def test_getdata_reads_available_bytes_into_buffer(self):
         self.v.call("open")
-        msg = [0x90, 0x3C, 0x40]            # NoteOn that Vessel delivered
-        self.v.rx = [len(msg)] + msg        # count byte first, then the bytes
+        msg = [0x90, 0x3C, 0x40]  # NoteOn that Vessel delivered
+        self.v.rx = [len(msg)] + msg  # count byte first, then the bytes
         self.v.port_writes.clear()
         self.v.call("getdata")
         self.assertEqual(self.v.buffer()[:3], msg)
 
     def test_getdata_with_no_bytes_writes_nothing(self):
         self.v.call("open")
-        self.v.rx = [0x00]                  # count = 0: nothing available
+        self.v.rx = [0x00]  # count = 0: nothing available
         self.v.call("getdata")
         self.assertEqual(self.v.buffer(), [0x00] * MIDIBUFFER_SIZE)
 
@@ -201,7 +217,7 @@ class ProtocolTest(unittest.TestCase):
 
     def test_getdata_ring_buffer_wraps(self):
         self.v.call("open")
-        n = MIDIBUFFER_SIZE + 5            # overflow the 32-byte ring
+        n = MIDIBUFFER_SIZE + 5  # overflow the 32-byte ring
         data = [(0x10 + i) & 0x7F for i in range(n)]
         self.v.rx = [n] + data
         self.v.call("getdata")
@@ -212,7 +228,7 @@ class ProtocolTest(unittest.TestCase):
 
     # transmit: SID-Wizard writes a MIDI byte straight to $dd01.
     def test_put_transmits_byte_to_dataport(self):
-        self.v.call("put", a=0xF8)         # MIDI clock
+        self.v.call("put", a=0xF8)  # MIDI clock
         self.assertEqual(self.v.port_writes, [0xF8])
 
 
